@@ -3,9 +3,9 @@ import psycopg2
 from pydantic import BaseModel
 
 class Student(BaseModel):
-    id:int
-    name:str
-    course:str
+    id:int = None
+    name:str = None
+    course:str = None
 
 app = FastAPI()
 
@@ -78,3 +78,35 @@ def update_student_record(id: int, student: Student):
         raise HTTPException(status_code=200, detail="Student record updated successfully")
     except psycopg2.IntegrityError:
         raise HTTPException(status_code=400, detail="Student with this ID already exists")
+
+# partial updates
+@app.patch('/students/{id}')
+def partial_update_student(id: int, student: Student):
+    try:
+        cursor = connection.cursor()
+        if(student.id != None):
+            cursor.execute('UPDATE students SET id = %s WHERE id = %s', (student.id, id))
+        if(student.name != None):
+            cursor.execute('UPDATE students SET name = %s WHERE id = %s', (student.name, id))
+        if(student.course != None):
+            cursor.execute('UPDATE students SET course = %s WHERE id = %s', (student.course, id))
+        if(cursor.rowcount == 0):
+            cursor.close()
+            raise HTTPException(status_code=404, detail="ID not found")
+        connection.commit()
+        cursor.close()
+        raise HTTPException(status_code=200, detail="Student record partially updated successfully")
+    except psycopg2.IntegrityError:
+        raise HTTPException(status_code=400, detail="Student with this ID already exists")
+
+# Delete Student Record
+@app.delete('/students/{id}')
+def delete_student_record(id: int):
+    cursor = connection.cursor()
+    cursor.execute('DELETE FROM students WHERE id = %s', (id,))
+    if(cursor.rowcount == 0):
+        cursor.close()
+        raise HTTPException(status_code=404, detail="ID not found")
+    connection.commit()
+    cursor.close()
+    raise HTTPException(status_code=200, detail="Student record deleted successfully")
